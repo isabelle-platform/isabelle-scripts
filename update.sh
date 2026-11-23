@@ -219,6 +219,15 @@ mkdir release.new || fail "Failed to make room for the new release"
 tar xf release.tar.xz -C release.new \
     || { rm -rf release.new ; fail "The release did not unpack; nothing was changed" ; }
 
+# The name the release carries inside, when it carries one: installing
+# "main-latest" says nothing about which build that was, and an installation
+# that records "main-latest" is offered the very build it is running as an
+# update. Written into the archive by release-generator.
+if [ -s release.new/distr/hashes/release ] ; then
+    named="$(head -n 1 release.new/distr/hashes/release | tr -cd 'A-Za-z0-9._-')"
+    [ -n "${named}" ] && version="${named}"
+fi
+
 # Wait for a moment when nothing is running, and have nothing new started.
 # After the download and the unpacking, so the platform is closed only for
 # the swap itself. Exit 3: it stayed open, and nothing was changed.
@@ -263,6 +272,11 @@ fi
 
 # After the hooks, which keep platform sections of their own.
 install_platform
+
+# The units the platform asks for an update through. An installation made
+# before they existed had none, and its update button wrote a request nothing
+# read; from the first update with this script on, it has them.
+"${TOP_DIR}/update-units.sh" || echo "update: the self-update units were not installed" >&2
 
 ${TOP_DIR}/service.sh start || fail "Failed to start service"
 

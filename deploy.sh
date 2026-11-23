@@ -150,9 +150,7 @@ function stage_set_up_service() {
 	run_script="$(echo $(realpath ${DISTR_DIR}/scripts/run.sh) | sed 's/\//\\\//g')"
 
 	local distr_dir_esc
-	local top_dir_esc
 	distr_dir_esc="$(echo "$(cd "${DISTR_DIR}" && pwd -P)" | sed 's/\//\\\//g')"
-	top_dir_esc="$(echo "$(cd "${TOP_DIR}" && pwd -P)" | sed 's/\//\\\//g')"
 
 	cat service/isabelle.service \
     	| sed -e "s/<run_script>/${run_script}/g" \
@@ -175,20 +173,12 @@ function stage_set_up_service() {
 		popd > /dev/null
 	fi
 
-	# Self-update, which is the one thing the core cannot do as itself: a root
-	# unit, started by a path unit when the core writes a request file. The
-	# request is checked by update-runner.sh before any of it is used.
-	cat service/isabelle-update.service \
-	    | sed -e "s/<top_dir>/${top_dir_esc}/g" \
-	          -e "s/<flavour>/${flavour}/g" > /lib/systemd/system/isabelle-update-${flavour}.service
-	cat service/isabelle-update.path \
-	    | sed -e "s/<distr_dir>/${distr_dir_esc}/g" \
-	          -e "s/<flavour>/${flavour}/g" > /lib/systemd/system/isabelle-update-${flavour}.path
-
     systemctl daemon-reload
     systemctl restart isabelle-${flavour}
     systemctl enable isabelle-${flavour}
-    systemctl enable --now isabelle-update-${flavour}.path
+	# Self-update, which is the one thing the core cannot do as itself. The
+	# same script runs on every update, see update-units.sh.
+	${TOP_DIR}/update-units.sh || fail "Failed to install the self-update units"
     return 0
 }
 
