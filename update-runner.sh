@@ -77,4 +77,9 @@ case "${archive_real}" in
 esac
 
 echo "$(date -u +%FT%TZ) update-runner starting ${version} from ${archive_real}" >> "${log}"
-exec "${TOP_DIR}/update.sh" --archive "${archive_real}" --version "${version}" >> "${log}" 2>&1
+# Pressed in the platform's own UI, an update must not cut off whatever its
+# users have running: --when-idle waits for a moment when none of the
+# operations the plugins declare runs, and closes the platform to new ones
+# for the swap. A platform that declares none is closed at once. After six
+# hours of work that never stops it gives up (exit 3) and nothing changes.
+exec "${TOP_DIR}/update.sh" --when-idle --archive "${archive_real}" --version "${version}" >> "${log}" 2>&1
