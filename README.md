@@ -60,23 +60,21 @@ only the files a release actually carries.
 
 ## Self-update from the Portal
 
-A self-hosted installation can update itself from the Portal, from an admin's
-Updates card, without the release-server credentials ever living on the host.
-Paste the one line the Portal's Products page shows for the subscription:
+An installation can update itself from the Portal its flavour is distributed
+from, without the release-server credentials ever living on the host:
 
-	./scripts/configure.sh --portal-token mid_dl_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+	./scripts/configure.sh --portal-token <token> [--portal-url <base>]
 
 That writes `.platform-updates.json` (root-owned, `0600`), which
 `install_platform` assembles into the `updates` section of
-`data/raw/platform.json` and keeps across updates. Only for a Portal other
-than the default `https://midair.dev/api`, add `--portal-url <base>`.
+`data/raw/platform.json` (`{"url", "token"}`) and keeps across updates. The URL
+defaults to the one the flavour ships in `extras/defaults/portal-url`; a
+flavour that ships none needs `--portal-url`.
 
-With it set, the instance reports its running build to the Portal and offers
-"Update now" where the host carries the self-update path unit (a bare-metal
-install, not the Docker image, which updates by recreating the container). The
-update itself still runs as root through `update.sh`, which verifies the
-release's signature against the baked key before replacing anything; the token
-only authorises the download.
+What reads the section is the flavour's own plugin. The install itself runs as
+root through the `isabelle-update-<flavour>` units and `update.sh`, which
+verifies the release's signature against the baked key before replacing
+anything; the token only authorises the download.
 
 ## Configure for Zine
 

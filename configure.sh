@@ -132,17 +132,18 @@ while test -n "$1" ; do
             shift 1
             ;;
         --portal-token)
-            # The self-update token a self-hosted customer copies from the
-            # Portal's Products page. With it the instance may update itself
-            # from the Portal without the release-server credentials ever
-            # landing here. Written (with --portal-url) as the `updates` section
-            # of platform.json by install_platform, below.
+            # The token a self-hosted install updates itself with, issued by
+            # the Portal the flavour is distributed from. With it the instance
+            # may update itself without the release-server credentials ever
+            # landing here. Written (with the Portal URL) as the `updates`
+            # section of platform.json by install_platform, below.
             portal_token="$2"
             shift 1
             ;;
         --portal-url)
-            # The Portal base this instance updates from. Only for a Portal that
-            # is not the default https://midair.dev/api.
+            # The Portal base this instance updates from. Needed only when the
+            # flavour names none (extras/defaults/portal-url) or for another
+            # Portal than the one it names.
             portal_url="$2"
             shift 1
             ;;
@@ -160,8 +161,15 @@ done
 # file is root-owned and 0600. JSON is emitted by python3 (present wherever
 # install_platform runs) so the token and URL are escaped rather than
 # hand-quoted.
+#
+# The scripts are shared by every flavour and know no Portal of their own: the
+# default URL is the flavour's, from extras/defaults/portal-url in its release.
 if [ -n "${portal_token}" ] ; then
-    [ -n "${portal_url}" ] || portal_url="https://midair.dev/api"
+    if [ -z "${portal_url}" ] && [ -f extras/defaults/portal-url ] ; then
+        portal_url="$(head -n 1 extras/defaults/portal-url | tr -d '[:space:]')"
+    fi
+    [ -n "${portal_url}" ] \
+        || fail "--portal-token needs --portal-url: the ${flavour} flavour names no Portal"
     python3 - "${DISTR_DIR}/.platform-updates.json" "${portal_url}" "${portal_token}" <<'PY' \
         || fail "Cannot write the Portal update section"
 import json, sys
