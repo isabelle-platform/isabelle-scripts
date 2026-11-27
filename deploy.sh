@@ -143,18 +143,9 @@ function stage_set_up_certs() {
 }
 
 function stage_set_up_service() {
-	local run_script
-
 	systemctl disable isabelle-${flavour}
 
-	run_script="$(echo $(realpath ${DISTR_DIR}/scripts/run.sh) | sed 's/\//\\\//g')"
-
-	local distr_dir_esc
-	distr_dir_esc="$(echo "$(cd "${DISTR_DIR}" && pwd -P)" | sed 's/\//\\\//g')"
-
-	cat service/isabelle.service \
-    	| sed -e "s/<run_script>/${run_script}/g" \
-    	      -e "s/<distr_dir>/${distr_dir_esc}/g" > /lib/systemd/system/isabelle-${flavour}.service
+	install_core_unit
 
 	# The unit runs the core as www-data and promises it the distribution
 	# directory; this is where that promise is kept. Unpacked by root, the tree

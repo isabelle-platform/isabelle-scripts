@@ -231,6 +231,42 @@ function install_extra_units() {
 	return 0
 }
 
+# Write the core's own unit from service/isabelle.service.
+#
+# Run by deploy and on every service start, like the extra units: an update
+# runs the update.sh that was on the host before it, but service.sh comes from
+# the release just unpacked, so a release that changes the core's unit (its
+# sandboxing, its priority) reaches the hosts already running without anyone
+# redeploying them. Only reloads systemd when the unit actually changed.
+#
+# SYSTEMD_DIR and SYSTEMCTL are for the test (test/core-unit.sh).
+function install_core_unit() {
+	local systemd_dir="${SYSTEMD_DIR:-/lib/systemd/system}"
+	local systemctl_cmd="${SYSTEMCTL:-systemctl}"
+	[ -n "${SYSTEMCTL:-}" ] || command -v systemctl > /dev/null 2>&1 || return 0
+	[ -f "${TOP_DIR}/service/isabelle.service" ] || return 0
+
+	local run_script_esc
+	local distr_dir_esc
+	run_script_esc="$(echo "$(cd "${DISTR_DIR}/scripts" && pwd -P)/run.sh" | sed 's/\//\\\//g')"
+	distr_dir_esc="$(echo "$(cd "${DISTR_DIR}" && pwd -P)" | sed 's/\//\\\//g')"
+
+	local unit="${systemd_dir}/isabelle-${flavour}.service"
+	local new="${unit}.new"
+	sed -e "s/<run_script>/${run_script_esc}/g" \
+	    -e "s/<distr_dir>/${distr_dir_esc}/g" \
+	    -e "s/<flavour>/${flavour}/g" \
+	    "${TOP_DIR}/service/isabelle.service" > "${new}" ||
+		fail "Cannot write ${new}"
+	if cmp -s "${new}" "${unit}" ; then
+		rm -f "${new}"
+		return 0
+	fi
+	mv -f "${new}" "${unit}" || fail "Cannot write ${unit}"
+	${systemctl_cmd} daemon-reload
+	return 0
+}
+
 # Harden the host: security updates, sshd, fail2ban, Docker's published ports.
 # See harden.sh for what and why.
 #

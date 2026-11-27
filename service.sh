@@ -19,6 +19,7 @@ service_name="isabelle-${flavour}"
 # release that changes harden.sh reaches the hosts already running.
 case "${action}" in
 	start|restart)
+		install_core_unit
 		install_extra_units
 		install_hardening
 		;;

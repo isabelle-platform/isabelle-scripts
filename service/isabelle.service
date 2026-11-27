@@ -6,6 +6,20 @@ After=network.target network-online.target
 ExecStart=<run_script>
 Restart=on-failure
 
+# The core answers people and the machines that drive it, so it goes first
+# when the host is busy: ten times a service's CPU and IO weight, a little
+# above normal niceness, and an OOM score near the floor, so that under memory
+# pressure the kernel takes anything else first. Not realtime: a core that
+# spun at realtime priority would take the host down with it.
+#
+# What the core starts inherits all of this. A plugin that starts heavy work
+# (builds, containers, assistants) puts that work back below normal itself:
+# raising a child's niceness and OOM score needs no privilege.
+CPUWeight=1000
+IOWeight=1000
+Nice=-5
+OOMScoreAdjust=-900
+
 # The core answers anonymous requests from the internet. It does not need to
 # be root to do that: it listens above 1024, and everything it writes is under
 # the distribution directory, which deploy.sh gives to this user. The one thing
