@@ -10,6 +10,12 @@ cd "${TOP_DIR}"
 # Set once the first --cors-origin of this run has truncated .cors_origins.
 cors_origins_reset=""
 
+# The Portal self-update channel, for a self-hosted install. Accumulated across
+# the flag loop (either order) and written once below, because the token and
+# the URL make a single JSON section.
+portal_token=""
+portal_url=""
+
 while test -n "$1" ; do
     case $1 in
         --flavour)
@@ -125,9 +131,44 @@ while test -n "$1" ; do
             chmod 600 "${DISTR_DIR}/.releases_password"
             shift 1
             ;;
+        --portal-token)
+            # The self-update token a self-hosted customer copies from the
+            # Portal's Products page. With it the instance may update itself
+            # from the Portal without the release-server credentials ever
+            # landing here. Written (with --portal-url) as the `updates` section
+            # of platform.json by install_platform, below.
+            portal_token="$2"
+            shift 1
+            ;;
+        --portal-url)
+            # The Portal base this instance updates from. Only for a Portal that
+            # is not the default https://midair.dev/api.
+            portal_url="$2"
+            shift 1
+            ;;
         *)
             fail "Unknown command: $1"
             ;;
     esac
     shift 1
 done
+
+# The Portal self-update section, written only when a token was given. It
+# becomes the `updates` section of platform.json (install_platform assembles
+# every ${DISTR_DIR}/.platform-*.json), so it survives in-place updates like
+# the mail and releases sections. Only the token is sensitive, so the whole
+# file is root-owned and 0600. JSON is emitted by python3 (present wherever
+# install_platform runs) so the token and URL are escaped rather than
+# hand-quoted.
+if [ -n "${portal_token}" ] ; then
+    [ -n "${portal_url}" ] || portal_url="https://midair.dev/api"
+    python3 - "${DISTR_DIR}/.platform-updates.json" "${portal_url}" "${portal_token}" <<'PY' \
+        || fail "Cannot write the Portal update section"
+import json, sys
+path, url, token = sys.argv[1], sys.argv[2], sys.argv[3]
+with open(path, "w") as f:
+    json.dump({"url": url, "token": token}, f)
+PY
+    chmod 600 "${DISTR_DIR}/.platform-updates.json"
+    chown root "${DISTR_DIR}/.platform-updates.json" 2> /dev/null || true
+fi

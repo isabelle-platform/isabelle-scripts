@@ -58,6 +58,26 @@ Passing no `--features-file` writes nothing at all, which leaves an existing
 installation with whatever `features.js` it already has: `tar` overwrites
 only the files a release actually carries.
 
+## Self-update from the Portal
+
+A self-hosted installation can update itself from the Portal, from an admin's
+Updates card, without the release-server credentials ever living on the host.
+Paste the one line the Portal's Products page shows for the subscription:
+
+	./scripts/configure.sh --portal-token mid_dl_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+That writes `.platform-updates.json` (root-owned, `0600`), which
+`install_platform` assembles into the `updates` section of
+`data/raw/platform.json` and keeps across updates. Only for a Portal other
+than the default `https://midair.dev/api`, add `--portal-url <base>`.
+
+With it set, the instance reports its running build to the Portal and offers
+"Update now" where the host carries the self-update path unit (a bare-metal
+install, not the Docker image, which updates by recreating the container). The
+update itself still runs as root through `update.sh`, which verifies the
+release's signature against the baked key before replacing anything; the token
+only authorises the download.
+
 ## Configure for Zine
 
 	./scripts/configure.sh --pub-fqdn zine.test.com --pub-url https://zine.test.com --cert-owner "info+zine@test.com"
