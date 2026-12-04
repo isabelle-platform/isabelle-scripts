@@ -12,7 +12,7 @@ function stage_install_deps() {
 
     echo "Installing dependencies"
     which apt-get && apt-get update
-    which apt-get && apt-get install -y build-essential cargo curl docker.io docker-buildx git gnupg jq letsencrypt libssl-dev nginx pkg-config python3-certbot-nginx python3-pip sshpass
+    which apt-get && apt-get install -y build-essential cargo curl docker.io docker-buildx git gnupg jq certbot libssl-dev nginx pkg-config python3-certbot-nginx python3-pip sshpass
     # On its own: older releases of the distribution do not have it, and a
     # missing package must not fail the whole list. stage_set_up_nginx copes
     # without it.
