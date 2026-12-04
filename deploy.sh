@@ -12,33 +12,37 @@ function stage_install_deps() {
 
     echo "Installing dependencies"
     which apt-get && apt-get update
-    which apt-get && apt-get install -y build-essential cargo curl docker.io docker-buildx git gnupg jq certbot libssl-dev nginx pkg-config python3-certbot-nginx python3-pip sshpass
-    # On its own: older releases of the distribution do not have it, and a
-    # missing package must not fail the whole list. stage_set_up_nginx copes
-    # without it.
-    which apt-get && apt-get install -y libnginx-mod-http-brotli-static || \
-        echo "brotli module for nginx not available: serving gzip only"
+    # deps.sh holds the list and picks, for a package that was renamed, the
+    # name this release of the distribution carries. A machine prepared
+    # ahead of its deploy installs the same list. Every install line in this
+    # file takes its packages from a command substitution: older machine
+    # preparations read the list out of the first install line with literal
+    # names, and would take such a line for the whole list again.
+    which apt-get && apt-get install -y $(./deps.sh)
+    # Optional ones: the brotli module (stage_set_up_nginx copes without it)
+    # and compose (fetched below when apt has none). Only the available ones
+    # are listed, so they do not fail the install.
+    which apt-get && apt-get install -y $(./deps.sh --optional) || \
+        echo "optional packages not installed: continuing without them"
     if [ "$machine_type" == "droplet" ] ; then
         which apt-get && apt-get remove -y unattended-upgrades
         which apt-get && apt-get upgrade -y
     fi
 
-    # docker-compose v2 plugin: not in default Ubuntu repos when using docker.io.
-    # Try apt first (works when docker-ce repo is configured), fall back to the
-    # official binary release.
+    # docker compose v2: deps.sh --optional installed it from apt when the
+    # repositories have it (docker-compose-v2 in Ubuntu, docker-compose-plugin
+    # in Docker's repository). Otherwise fetch the official binary release.
     if ! docker compose version > /dev/null 2>&1 ; then
-        if ! apt-get install -y docker-compose-plugin > /dev/null 2>&1 ; then
-            local arch
-            arch="$(uname -m)"
-            case "$arch" in
-                x86_64) arch="x86_64" ;;
-                aarch64|arm64) arch="aarch64" ;;
-            esac
-            mkdir -p /usr/local/lib/docker/cli-plugins
-            curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-${arch}" \
-                -o /usr/local/lib/docker/cli-plugins/docker-compose
-            chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
-        fi
+        local arch
+        arch="$(uname -m)"
+        case "$arch" in
+            x86_64) arch="x86_64" ;;
+            aarch64|arm64) arch="aarch64" ;;
+        esac
+        mkdir -p /usr/local/lib/docker/cli-plugins
+        curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-${arch}" \
+            -o /usr/local/lib/docker/cli-plugins/docker-compose
+        chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
     fi
 
     if command -v systemctl > /dev/null 2>&1 ; then
